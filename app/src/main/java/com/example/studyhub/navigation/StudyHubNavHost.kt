@@ -191,7 +191,13 @@ private fun MainScaffold() {
                     documentId = entry.arguments?.getString("documentId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
                     onAskAi = { navController.navigate(Routes.aiDocument(it)) },
-                    onDeleted = { navController.popBackStack() },
+                    onDeleted = {
+                        // Gọi cả khi bấm Xoá lẫn khi tài liệu biến mất lúc đang xem: chỉ thoát và báo một lần.
+                        if (navController.currentDestination?.route == Routes.DOCUMENT_DETAIL) {
+                            navController.popBackStack()
+                            scope.launch { snackbarHostState.showSnackbar("Tài liệu đã bị xoá") }
+                        }
+                    },
                 )
             }
             composable(

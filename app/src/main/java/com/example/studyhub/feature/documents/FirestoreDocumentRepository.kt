@@ -60,6 +60,17 @@ class FirestoreDocumentRepository(
             }
         }
 
+    override fun observeDocument(id: String): Flow<Document?> =
+        currentUid().flatMapLatest { uid ->
+            if (uid == null) {
+                flowOf(null)
+            } else {
+                documentsCollection.document(id).snapshotFlow<Document?>(null) { snapshot ->
+                    snapshot.toObject(Document::class.java)?.copy(id = id)
+                }
+            }
+        }
+
     override suspend fun getDocument(id: String): Document? =
         documentsCollection.document(id).get().await()
             .toObject(Document::class.java)?.copy(id = id)
