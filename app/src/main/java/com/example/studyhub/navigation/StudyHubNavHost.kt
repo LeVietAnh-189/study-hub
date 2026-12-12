@@ -165,6 +165,7 @@ private fun MainScaffold() {
                     documentId = entry.arguments?.getString("documentId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
                     onAskAi = { navController.navigate(Routes.aiDocument(it)) },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
             composable(

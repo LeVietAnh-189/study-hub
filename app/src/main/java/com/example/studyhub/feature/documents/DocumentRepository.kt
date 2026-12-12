@@ -23,4 +23,10 @@ interface DocumentRepository {
         fileType: String,
     ): Result<Document>
     suspend fun toggleFavorite(documentId: String): Result<Unit>
+
+    /** Sửa thông tin (không đổi file). Chỉ chủ tài liệu được sửa. Trả về tài liệu sau khi sửa. */
+    suspend fun updateDocument(id: String, title: String, description: String, subject: String): Result<Document>
+
+    /** Xoá tài liệu. Chỉ chủ tài liệu được xoá; file trên Cloudinary không bị xoá (unsigned upload không có quyền). */
+    suspend fun deleteDocument(id: String): Result<Unit>
 }

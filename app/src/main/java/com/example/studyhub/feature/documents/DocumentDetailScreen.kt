@@ -10,6 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.studyhub.StudyHubApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,12 +58,23 @@ private sealed interface PdfState {
  * PdfRenderer; ảnh hiển thị bằng Coil.
  */
 @Composable
-fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit, onAskAi: (String) -> Unit) {
+fun DocumentDetailScreen(
+    documentId: String,
+    onOpenUser: (String) -> Unit,
+    onAskAi: (String) -> Unit,
+    onDeleted: () -> Unit,
+) {
     val viewModel: DocumentsViewModel = studyHubViewModel { DocumentsViewModel(it.documentRepository) }
     LaunchedEffect(documentId) { viewModel.loadDocument(documentId) }
     val document by viewModel.selectedDocument.collectAsStateWithLifecycle()
 
     val doc = document ?: return LoadingScreen()
+    val app = LocalContext.current.applicationContext as StudyHubApp
+    val currentUser by app.container.authRepository.currentUser.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isOwner = currentUser?.id == doc.ownerId
+    var showEdit by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
     val isPdf = doc.fileType == Document.FILE_TYPE_PDF
     val pdfState = rememberPdfState(doc.fileUrl, enabled = isPdf)
 
@@ -66,7 +84,7 @@ fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit, onAsk
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             Column {
@@ -78,6 +96,12 @@ fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit, onAsk
                 Text(doc.description, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = { onAskAi(doc.id) }, modifier = Modifier.padding(vertical = 4.dp)) {
                     Text("Hỏi AI về tài liệu này")
+                }
+                if (isOwner) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { showEdit = true }) { Text("Sửa") }
+                        OutlinedButton(onClick = { showDelete = true }) { Text("Xoá") }
+                    }
                 }
                 Text(
                     "Ngày đăng: ${formatDateTime(doc.createdAt)}",
@@ -104,6 +128,33 @@ fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit, onAsk
                 }
             }
         }
+    }
+
+    if (showEdit) {
+        EditDocumentDialog(
+            document = doc,
+            isBusy = uiState.isBusy,
+            errorMessage = uiState.errorMessage,
+            onSave = { title, description, subject ->
+                viewModel.updateDocument(title, description, subject) { showEdit = false }
+            },
+            onDismiss = {
+                viewModel.clearError()
+                showEdit = false
+            },
+        )
+    }
+    if (showDelete) {
+        DeleteDocumentDialog(
+            title = doc.title,
+            isBusy = uiState.isBusy,
+            errorMessage = uiState.errorMessage,
+            onConfirm = { viewModel.deleteDocument(onDeleted) },
+            onDismiss = {
+                viewModel.clearError()
+                showDelete = false
+            },
+        )
     }
 }
 
