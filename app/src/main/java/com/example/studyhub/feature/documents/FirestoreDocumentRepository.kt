@@ -115,6 +115,32 @@ class FirestoreDocumentRepository(
         }
     }
 
+    override suspend fun updateDocument(
+        id: String,
+        title: String,
+        description: String,
+        subject: String,
+    ): Result<Document> = attempt {
+        val ref = documentsCollection.document(id)
+        ref.update(
+            mapOf(
+                "title" to title.trim(),
+                "description" to description.trim(),
+                "subject" to subject,
+            ),
+        ).await()
+        ref.get().await().toObject(Document::class.java)?.copy(id = id)
+            ?: throw IllegalStateException("Không tìm thấy tài liệu")
+    }
+
+    override suspend fun deleteDocument(id: String): Result<Unit> = attempt {
+        documentsCollection.document(id).delete().await()
+        // Dọn yêu thích của chính mình; yêu thích của người khác tự biến mất vì danh sách ghép với documents.
+        authRepository.currentUser.value?.id?.let { uid ->
+            firestore.collection(COL_USERS).document(uid).collection(COL_FAVORITES).document(id).delete().await()
+        }
+    }
+
     /**
      * Snapshot listener → Flow. Lỗi (vd thiếu quyền) được log và coi như không có dữ liệu,
      * để không làm crash coroutine của ViewModel đang collect.
