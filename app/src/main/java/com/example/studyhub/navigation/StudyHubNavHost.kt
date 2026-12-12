@@ -36,7 +36,9 @@ import com.example.studyhub.feature.chat.ChatListScreen
 import com.example.studyhub.feature.chat.ChatScreen
 import com.example.studyhub.feature.documents.DocumentDetailScreen
 import com.example.studyhub.feature.documents.DocumentListScreen
+import com.example.studyhub.feature.documents.DocumentUploadScreen
 import com.example.studyhub.feature.forum.ForumScreen
+import com.example.studyhub.feature.forum.PostQuestionScreen
 import com.example.studyhub.feature.forum.QuestionDetailScreen
 import kotlinx.coroutines.launch
 
@@ -121,12 +123,40 @@ private fun MainScaffold() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(Routes.FORUM) {
-                ForumScreen(onQuestionClick = { navController.navigate(Routes.questionDetail(it)) })
+                ForumScreen(
+                    onQuestionClick = { navController.navigate(Routes.questionDetail(it)) },
+                    onPostClick = { navController.navigate(Routes.FORUM_POST) },
+                )
+            }
+            composable(Routes.FORUM_POST) {
+                PostQuestionScreen(
+                    onPosted = { questionId ->
+                        navController.navigate(Routes.questionDetail(questionId)) {
+                            popUpTo(Routes.FORUM_POST) { inclusive = true }
+                        }
+                    },
+                    onCancel = { navController.popBackStack() },
+                )
             }
             composable(Routes.DOCUMENTS) {
-                DocumentListScreen(onDocumentClick = { navController.navigate(Routes.documentDetail(it)) })
+                DocumentListScreen(
+                    onDocumentClick = { navController.navigate(Routes.documentDetail(it)) },
+                    onUploadClick = { navController.navigate(Routes.DOCUMENT_UPLOAD) },
+                )
+            }
+            composable(Routes.DOCUMENT_UPLOAD) {
+                DocumentUploadScreen(
+                    onUploaded = { navController.popBackStack() },
+                    onCancel = { navController.popBackStack() },
+                )
             }
             composable(Routes.AI) { AiChatScreen() }
+            composable(
+                route = Routes.AI_DOCUMENT,
+                arguments = listOf(navArgument("documentId") { type = NavType.StringType }),
+            ) { entry ->
+                AiChatScreen(initialDocumentId = entry.arguments?.getString("documentId"))
+            }
             composable(Routes.CHAT) {
                 ChatListScreen(onChatClick = { navController.navigate(Routes.chatDetail(it)) })
             }
@@ -148,6 +178,8 @@ private fun MainScaffold() {
                 DocumentDetailScreen(
                     documentId = entry.arguments?.getString("documentId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
+                    onAskAi = { navController.navigate(Routes.aiDocument(it)) },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
             composable(

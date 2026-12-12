@@ -40,8 +40,8 @@ service cloud.firestore {
         // acceptedAnswerId chỉ chủ bài sửa được (nhánh isOwner ở trên).
         || (signedIn()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount', 'answerCount'])
-          && request.resource.data.voteCount - resource.data.voteCount in [-2, 2]
-          && request.resource.data.answerCount - resource.data.answerCount in [-1, 1]);
+          && request.resource.data.voteCount - resource.data.voteCount in [-2, -1, 0, 1, 2]
+          && request.resource.data.answerCount - resource.data.answerCount in [-1, 0, 1]);
 
       // Vote câu hỏi: mỗi người một doc, value ∈ {-1, +1}
       match /votes/{uid} {
@@ -58,7 +58,7 @@ service cloud.firestore {
         allow update: if isOwner(resource.data.authorId)
           || (signedIn()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
-            && request.resource.data.voteCount - resource.data.voteCount in [-2, 2]);
+            && request.resource.data.voteCount - resource.data.voteCount in [-2, -1, 0, 1, 2]);
 
         // Vote trả lời
         match /votes/{uid} {

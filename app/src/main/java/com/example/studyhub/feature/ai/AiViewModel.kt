@@ -26,6 +26,8 @@ data class AiUiState(
     val isSending: Boolean = false,
     /** Thông báo sau khi đăng câu hỏi sang forum (null = chưa có). */
     val forumPostMessage: String? = null,
+    /** Lỗi tạo phiên / gửi câu hỏi (null = không lỗi). */
+    val errorMessage: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,12 +66,16 @@ class AiViewModel(
     fun selectDocument(documentId: String) {
         val document = _uiState.value.documents.find { it.id == documentId } ?: return
         viewModelScope.launch {
-            aiRepository.createSession(documentId, "Hỏi đáp ${document.title}").onSuccess { session ->
-                activeChatId.value = session.id
-                _uiState.update {
-                    it.copy(selectedDocumentId = documentId, activeChatId = session.id)
+            aiRepository.createSession(documentId, "Hỏi đáp ${document.title}")
+                .onSuccess { session ->
+                    activeChatId.value = session.id
+                    _uiState.update {
+                        it.copy(selectedDocumentId = documentId, activeChatId = session.id)
+                    }
                 }
-            }
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "Không tạo được phiên chat") }
+                }
         }
     }
 
@@ -82,6 +88,9 @@ class AiViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true) }
             aiRepository.ask(chatId, state.input)
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "AI không trả lời được") }
+                }
             _uiState.update { it.copy(isSending = false, input = "") }
         }
     }
@@ -107,4 +116,6 @@ class AiViewModel(
     }
 
     fun clearForumPostMessage() = _uiState.update { it.copy(forumPostMessage = null) }
+
+    fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 }

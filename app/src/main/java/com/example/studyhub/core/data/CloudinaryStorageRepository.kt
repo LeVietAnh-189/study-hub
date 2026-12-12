@@ -10,22 +10,44 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Upload unsigned lên Cloudinary. Cloud name / upload preset đọc từ local.properties
+ * Upload unsigned lên Cloudinary. Cloud name / upload preset đọc từ `.env` ở gốc repo
  * qua BuildConfig (xem app/build.gradle.kts), KHÔNG hardcode secret.
  *
  * PDF phải upload với resource_type = "raw" và tài khoản Cloudinary phải bật
  * "Allow delivery of PDF and ZIP files" (Settings → Security).
+ *
+ * MediaManager chỉ khởi tạo ở lần upload đầu tiên: app không crash lúc mở khi `.env` chưa điền,
+ * thay vào đó upload trả về [Result.failure] có thông báo rõ.
  */
 class CloudinaryStorageRepository(context: Context) : StorageRepository {
 
-    init {
-        MediaManager.init(
-            context.applicationContext,
-            mapOf("cloud_name" to BuildConfig.CLOUDINARY_CLOUD_NAME),
-        )
+    private val appContext = context.applicationContext
+
+    /** Trả thông báo lỗi cấu hình, null nếu đã sẵn sàng. */
+    private fun ensureInitialized(): String? {
+        if (BuildConfig.CLOUDINARY_CLOUD_NAME.isBlank() || BuildConfig.CLOUDINARY_UPLOAD_PRESET.isBlank()) {
+            return "Chưa cấu hình Cloudinary: điền CLOUDINARY_CLOUD_NAME và CLOUDINARY_UPLOAD_PRESET trong .env rồi build lại"
+        }
+        synchronized(MediaManager::class.java) {
+            try {
+                MediaManager.get()
+            } catch (_: IllegalStateException) {
+                MediaManager.init(appContext, mapOf("cloud_name" to BuildConfig.CLOUDINARY_CLOUD_NAME))
+            }
+        }
+        return null
     }
 
     override suspend fun uploadFile(
+        uri: Uri,
+        folder: String,
+        resourceType: String,
+    ): Result<UploadedFile> {
+        ensureInitialized()?.let { return Result.failure(IllegalStateException(it)) }
+        return upload(uri, folder, resourceType)
+    }
+
+    private suspend fun upload(
         uri: Uri,
         folder: String,
         resourceType: String,

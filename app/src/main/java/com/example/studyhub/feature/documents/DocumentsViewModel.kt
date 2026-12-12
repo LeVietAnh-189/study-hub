@@ -17,6 +17,10 @@ data class DocumentsUiState(
     val subject: String? = null,
     val query: String = "",
     val isLoading: Boolean = true,
+    /** Lỗi thao tác (vd lưu yêu thích) — null = không lỗi. */
+    val errorMessage: String? = null,
+    /** Đang sửa/xoá tài liệu — khoá nút để không bấm lặp. */
+    val isBusy: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,10 +55,51 @@ class DocumentsViewModel(private val documentRepository: DocumentRepository) : V
     fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
 
     fun toggleFavorite(documentId: String) {
-        viewModelScope.launch { documentRepository.toggleFavorite(documentId) }
+        viewModelScope.launch {
+            documentRepository.toggleFavorite(documentId).onFailure { e ->
+                _uiState.update { it.copy(errorMessage = e.message ?: "Không lưu được yêu thích") }
+            }
+        }
     }
+
+    fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 
     fun loadDocument(id: String) {
         viewModelScope.launch { _selectedDocument.value = documentRepository.getDocument(id) }
+    }
+
+    /** Sửa tài liệu đang xem; [onSuccess] gọi sau khi lưu xong (để đóng hộp thoại). */
+    fun updateDocument(title: String, description: String, subject: String, onSuccess: () -> Unit) {
+        val id = _selectedDocument.value?.id ?: return
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true) }
+        viewModelScope.launch {
+            documentRepository.updateDocument(id, title, description, subject)
+                .onSuccess { updated ->
+                    _selectedDocument.value = updated
+                    _uiState.update { it.copy(isBusy = false) }
+                    onSuccess()
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isBusy = false, errorMessage = e.message ?: "Không sửa được tài liệu") }
+                }
+        }
+    }
+
+    /** Xoá tài liệu đang xem; [onSuccess] gọi sau khi xoá xong (để thoát màn chi tiết). */
+    fun deleteDocument(onSuccess: () -> Unit) {
+        val id = _selectedDocument.value?.id ?: return
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true) }
+        viewModelScope.launch {
+            documentRepository.deleteDocument(id)
+                .onSuccess {
+                    _uiState.update { it.copy(isBusy = false) }
+                    onSuccess()
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isBusy = false, errorMessage = e.message ?: "Không xoá được tài liệu") }
+                }
+        }
     }
 }

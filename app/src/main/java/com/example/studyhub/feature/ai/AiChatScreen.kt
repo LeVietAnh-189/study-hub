@@ -39,17 +39,32 @@ import com.example.studyhub.core.ui.studyHubViewModel
  * lịch sử chat, đăng câu hỏi sang forum. Impl thật dùng Firebase AI Logic (Gemini).
  */
 @Composable
-fun AiChatScreen() {
+fun AiChatScreen(initialDocumentId: String? = null) {
     val viewModel: AiViewModel = studyHubViewModel {
         AiViewModel(it.aiRepository, it.documentRepository, it.forumRepository)
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Mở từ màn chi tiết tài liệu: tự chọn tài liệu đó (một lần, khi danh sách đã nạp).
+    val documentsLoaded = uiState.documents.isNotEmpty()
+    LaunchedEffect(initialDocumentId, documentsLoaded) {
+        if (initialDocumentId != null && documentsLoaded && uiState.selectedDocumentId == null) {
+            viewModel.selectDocument(initialDocumentId)
+        }
+    }
+
     LaunchedEffect(uiState.forumPostMessage) {
         uiState.forumPostMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearForumPostMessage()
+        }
+    }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
         }
     }
 

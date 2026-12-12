@@ -12,15 +12,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,13 +37,20 @@ import com.example.studyhub.core.ui.LoadingScreen
 import com.example.studyhub.core.ui.studyHubViewModel
 
 /**
- * Khung tab Tài liệu (thành viên 2): danh sách + lọc môn + tìm kiếm + yêu thích.
- * Upload/chọn file sẽ được hoàn thiện sau, interface đã có sẵn.
+ * Tab Tài liệu: danh sách + lọc môn + tìm kiếm + yêu thích + nút mở màn đăng tài liệu.
  */
 @Composable
-fun DocumentListScreen(onDocumentClick: (String) -> Unit) {
+fun DocumentListScreen(onDocumentClick: (String) -> Unit, onUploadClick: () -> Unit) {
     val viewModel: DocumentsViewModel = studyHubViewModel { DocumentsViewModel(it.documentRepository) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
+        }
+    }
 
     if (uiState.isLoading) return LoadingScreen()
 
@@ -47,7 +59,18 @@ fun DocumentListScreen(onDocumentClick: (String) -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Tài liệu", style = MaterialTheme.typography.headlineSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Tài liệu",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = onUploadClick) { Text("Đăng tài liệu") }
+        }
+        SnackbarHost(hostState = snackbarHostState)
         OutlinedTextField(
             value = uiState.query,
             onValueChange = viewModel::onQueryChange,

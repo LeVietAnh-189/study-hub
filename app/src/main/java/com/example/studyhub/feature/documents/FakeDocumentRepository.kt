@@ -56,12 +56,31 @@ class FakeDocumentRepository(
         }
     }
 
-    override suspend fun toggleFavorite(documentId: String) {
+    override suspend fun toggleFavorite(documentId: String): Result<Unit> {
         delay(100)
-        val document = getDocument(documentId) ?: return
+        val document = getDocument(documentId) ?: return Result.success(Unit)
         favorites.update { current ->
             if (current.any { it.id == documentId }) current.filterNot { it.id == documentId }
             else current + document
         }
+        return Result.success(Unit)
+    }
+
+    override suspend fun updateDocument(
+        id: String,
+        title: String,
+        description: String,
+        subject: String,
+    ): Result<Document> {
+        val current = getDocument(id) ?: return Result.failure(IllegalStateException("Không tìm thấy tài liệu"))
+        val updated = current.copy(title = title.trim(), description = description.trim(), subject = subject)
+        documents.update { list -> list.map { if (it.id == id) updated else it } }
+        return Result.success(updated)
+    }
+
+    override suspend fun deleteDocument(id: String): Result<Unit> {
+        documents.update { list -> list.filterNot { it.id == id } }
+        favorites.update { list -> list.filterNot { it.id == id } }
+        return Result.success(Unit)
     }
 }
