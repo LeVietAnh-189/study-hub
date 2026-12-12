@@ -16,11 +16,13 @@ object Routes {
     const val QUESTION_DETAIL = "question/{questionId}"
     const val DOCUMENT_DETAIL = "document/{documentId}"
     const val DOCUMENT_UPLOAD = "document_upload"
+    const val AI_DOCUMENT = "ai/{documentId}"
     const val USER_PROFILE = "user/{userId}"
     const val CHAT_DETAIL = "chat_detail/{chatId}"
 
     fun questionDetail(questionId: String) = "question/$questionId"
     fun documentDetail(documentId: String) = "document/$documentId"
+    fun aiDocument(documentId: String) = "ai/$documentId"
     fun userProfile(userId: String) = "user/$userId"
     fun chatDetail(chatId: String) = "chat_detail/$chatId"
 }

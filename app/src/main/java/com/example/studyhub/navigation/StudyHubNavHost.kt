@@ -137,6 +137,12 @@ private fun MainScaffold() {
                 )
             }
             composable(Routes.AI) { AiChatScreen() }
+            composable(
+                route = Routes.AI_DOCUMENT,
+                arguments = listOf(navArgument("documentId") { type = NavType.StringType }),
+            ) { entry ->
+                AiChatScreen(initialDocumentId = entry.arguments?.getString("documentId"))
+            }
             composable(Routes.CHAT) {
                 ChatListScreen(onChatClick = { navController.navigate(Routes.chatDetail(it)) })
             }
@@ -158,6 +164,7 @@ private fun MainScaffold() {
                 DocumentDetailScreen(
                     documentId = entry.arguments?.getString("documentId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
+                    onAskAi = { navController.navigate(Routes.aiDocument(it)) },
                 )
             }
             composable(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +51,7 @@ private sealed interface PdfState {
  * PdfRenderer; ảnh hiển thị bằng Coil.
  */
 @Composable
-fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit) {
+fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit, onAskAi: (String) -> Unit) {
     val viewModel: DocumentsViewModel = studyHubViewModel { DocumentsViewModel(it.documentRepository) }
     LaunchedEffect(documentId) { viewModel.loadDocument(documentId) }
     val document by viewModel.selectedDocument.collectAsStateWithLifecycle()
@@ -75,6 +76,9 @@ fun DocumentDetailScreen(documentId: String, onOpenUser: (String) -> Unit) {
                     Text("Người đăng: ${doc.ownerName}")
                 }
                 Text(doc.description, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { onAskAi(doc.id) }, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Text("Hỏi AI về tài liệu này")
+                }
                 Text(
                     "Ngày đăng: ${formatDateTime(doc.createdAt)}",
                     style = MaterialTheme.typography.bodySmall,
