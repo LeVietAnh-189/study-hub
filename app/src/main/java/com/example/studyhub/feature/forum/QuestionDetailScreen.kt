@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,12 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit, onDel
             snackbarHostState.showSnackbar(message)
             viewModel.clearError()
         }
+    }
+    // Câu hỏi từng hiển thị rồi biến mất = đã bị xoá (có thể do người khác): thoát về màn trước.
+    // Chưa từng hiển thị mà null là đang tải, không thoát.
+    var wasLoaded by rememberSaveable(questionId) { mutableStateOf(false) }
+    LaunchedEffect(question) {
+        if (question != null) wasLoaded = true else if (wasLoaded) onDeleted()
     }
 
     val q = question ?: return LoadingScreen()

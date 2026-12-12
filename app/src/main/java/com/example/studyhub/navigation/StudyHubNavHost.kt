@@ -174,7 +174,13 @@ private fun MainScaffold() {
                 QuestionDetailScreen(
                     questionId = entry.arguments?.getString("questionId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
-                    onDeleted = { navController.popBackStack() },
+                    onDeleted = {
+                        // Gọi cả khi bấm Xoá lẫn khi câu hỏi biến mất lúc đang xem: chỉ thoát và báo một lần.
+                        if (navController.currentDestination?.route == Routes.QUESTION_DETAIL) {
+                            navController.popBackStack()
+                            scope.launch { snackbarHostState.showSnackbar("Câu hỏi đã bị xoá") }
+                        }
+                    },
                 )
             }
             composable(
