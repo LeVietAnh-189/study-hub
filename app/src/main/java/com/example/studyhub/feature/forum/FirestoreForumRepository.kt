@@ -120,6 +120,38 @@ class FirestoreForumRepository(
         questions.document(questionId).update("acceptedAnswerId", answerId).await()
     }
 
+    override suspend fun updateQuestion(
+        questionId: String,
+        title: String,
+        body: String,
+        subject: String,
+    ): Result<Unit> = attempt {
+        require(title.isNotBlank()) { "Tiêu đề không được trống" }
+        questions.document(questionId).update(
+            mapOf("title" to title.trim(), "body" to body.trim(), "subject" to subject),
+        ).await()
+    }
+
+    override suspend fun deleteQuestion(questionId: String): Result<Unit> = attempt {
+        questions.document(questionId).delete().await()
+    }
+
+    override suspend fun updateAnswer(questionId: String, answerId: String, body: String): Result<Unit> = attempt {
+        require(body.isNotBlank()) { "Nội dung không được trống" }
+        questions.document(questionId).collection(COL_ANSWERS).document(answerId)
+            .update("body", body.trim()).await()
+    }
+
+    override suspend fun deleteAnswer(questionId: String, answerId: String): Result<Unit> = attempt {
+        val questionRef = questions.document(questionId)
+        val accepted = questionRef.get().await().getString("acceptedAnswerId")
+        check(accepted != answerId) { "Không xoá được trả lời đang là đáp án đúng" }
+        firestore.runBatch { batch ->
+            batch.delete(questionRef.collection(COL_ANSWERS).document(answerId))
+            batch.update(questionRef, "answerCount", FieldValue.increment(-1))
+        }.await()
+    }
+
     /**
      * Ghi `votes/{uid}` và chỉnh `voteCount` trong một transaction.
      * Vote lại cùng giá trị = bỏ vote; đổi phe thì voteCount đổi 2.

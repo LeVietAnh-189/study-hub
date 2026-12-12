@@ -37,7 +37,7 @@ import com.example.studyhub.core.ui.studyHubViewModel
 
 /** Chi tiết câu hỏi: trả lời, vote, chọn đáp án đúng (chỉ chủ câu hỏi). */
 @Composable
-fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
+fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit, onDeleted: () -> Unit) {
     val viewModel: ForumViewModel = studyHubViewModel { ForumViewModel(it.forumRepository, it.authRepository) }
     // Giữ nguyên Flow giữa các lần recompose để không đăng ký lại snapshot listener.
     val questionFlow = remember(questionId) { viewModel.observeQuestion(questionId) }
@@ -47,9 +47,15 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var editingQuestion by remember { mutableStateOf(false) }
+    var deletingQuestion by remember { mutableStateOf(false) }
+    var editingAnswer by remember { mutableStateOf<Answer?>(null) }
+    var deletingAnswer by remember { mutableStateOf<Answer?>(null) }
 
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { message ->
+    // Khi hộp thoại sửa/xoá đang mở, lỗi hiện ngay trong hộp thoại thay vì snackbar nằm dưới lớp phủ.
+    val dialogOpen = editingQuestion || deletingQuestion || editingAnswer != null || deletingAnswer != null
+    LaunchedEffect(uiState.errorMessage, dialogOpen) {
+        uiState.errorMessage?.takeIf { !dialogOpen }?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearError()
         }
@@ -65,6 +71,12 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
             Text("Người hỏi: ${q.authorName}")
         }
         Text(q.body, style = MaterialTheme.typography.bodyMedium)
+        if (currentUser?.id == q.authorId) {
+            Row {
+                TextButton(onClick = { editingQuestion = true }) { Text("Sửa") }
+                TextButton(onClick = { deletingQuestion = true }) { Text("Xoá") }
+            }
+        }
         SnackbarHost(hostState = snackbarHostState)
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
@@ -86,6 +98,9 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
                     canAccept = currentUser?.id == q.authorId,
                     onVote = { value -> viewModel.voteAnswer(q.id, answer.id, value) },
                     onAccept = { viewModel.acceptAnswer(q.id, answer.id) },
+                    isOwn = currentUser?.id == answer.authorId,
+                    onEdit = { editingAnswer = answer },
+                    onDelete = { deletingAnswer = answer },
                     onOpenUser = onOpenUser,
                 )
             }
@@ -105,6 +120,59 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
             Text("Gửi trả lời")
         }
     }
+
+    if (editingQuestion) {
+        EditQuestionDialog(
+            question = q,
+            isBusy = uiState.isPosting,
+            errorMessage = uiState.errorMessage,
+            onSave = { title, body, subject ->
+                viewModel.updateQuestion(q.id, title, body, subject) { editingQuestion = false }
+            },
+            onDismiss = {
+                viewModel.clearError()
+                editingQuestion = false
+            },
+        )
+    }
+    if (deletingQuestion) {
+        ConfirmDeleteDialog(
+            title = "Xoá câu hỏi?",
+            message = "\"${q.title}\" sẽ bị xoá khỏi diễn đàn và không khôi phục được.",
+            isBusy = uiState.isPosting,
+            errorMessage = uiState.errorMessage,
+            onConfirm = { viewModel.deleteQuestion(q.id, onDeleted) },
+            onDismiss = {
+                viewModel.clearError()
+                deletingQuestion = false
+            },
+        )
+    }
+    editingAnswer?.let { answer ->
+        EditAnswerDialog(
+            answer = answer,
+            isBusy = uiState.isPosting,
+            errorMessage = uiState.errorMessage,
+            onSave = { body -> viewModel.updateAnswer(q.id, answer.id, body) { editingAnswer = null } },
+            onDismiss = {
+                viewModel.clearError()
+                editingAnswer = null
+            },
+        )
+    }
+    deletingAnswer?.let { answer ->
+        ConfirmDeleteDialog(
+            title = "Xoá trả lời?",
+            message = "Trả lời của bạn sẽ bị xoá và không khôi phục được.",
+            isBusy = uiState.isPosting,
+            errorMessage = uiState.errorMessage,
+            onConfirm = { viewModel.deleteAnswer(q.id, answer.id) { deletingAnswer = null } },
+            onDismiss = {
+                viewModel.clearError()
+                deletingAnswer = null
+            },
+        )
+    }
 }
 
 @Composable
@@ -114,6 +182,9 @@ private fun AnswerCard(
     canAccept: Boolean,
     onVote: (Int) -> Unit,
     onAccept: () -> Unit,
+    isOwn: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onOpenUser: (String) -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -139,6 +210,12 @@ private fun AnswerCard(
                     Text(" Đáp án đúng", style = MaterialTheme.typography.labelMedium)
                 } else if (canAccept) {
                     TextButton(onClick = onAccept) { Text("Chọn đáp án đúng") }
+                }
+            }
+            if (isOwn) {
+                Row {
+                    TextButton(onClick = onEdit) { Text("Sửa") }
+                    if (!isAccepted) TextButton(onClick = onDelete) { Text("Xoá") }
                 }
             }
         }
