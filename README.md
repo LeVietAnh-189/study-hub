@@ -4,7 +4,7 @@ Bài tập lớn môn Android — nhóm 5 người.
 
 StudyHub giúp sinh viên chia sẻ tài liệu học tập, hỏi đáp cộng đồng theo môn học, hỏi AI trên tài liệu và nhắn tin 1-1 với người đăng bài.
 
-> **Giai đoạn hiện tại: khung dự án (skeleton).** Mỗi tính năng có Screen khung, ViewModel, interface Repository và bản fake với dữ liệu mẫu để 5 thành viên code song song, không ai chờ ai. Nghiệp vụ thật (Firebase/Cloudinary) sẽ thay dần các bản fake, giữ nguyên interface.
+> **Giai đoạn hiện tại:** các tính năng đã nối Firebase/Cloudinary/Gemini thật, mỗi feature có Screen, ViewModel, interface Repository và impl thật. Dữ liệu mẫu và các bản fake đã được gỡ.
 
 ## Công nghệ
 
@@ -103,7 +103,7 @@ Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`)
 ```
 
 - APK debug: `app/build/outputs/apk/debug/app-debug.apk`.
-- Auth, storage (Cloudinary), documents (Firestore `documents`, `users/{uid}/favorites`, màn đăng/sửa/xoá tài liệu), forum (Firestore `questions`, `answers`, `votes`, màn đặt câu hỏi) và ai (Gemini qua Firebase AI Logic, lịch sử lưu Firestore `aiChats`) đã nối thật (cần `app/google-services.json` thật + bật Email/Password + Firestore + Firebase AI Logic + deploy `firestore.rules` + điền `.env` Cloudinary); chat vẫn dùng repository fake cho tới khi thành viên chat nối impl thật. Hỏi AI tải file từ `fileUrl` của tài liệu, nên cần tài liệu đã đăng thật qua màn đăng tài liệu.
+- Mọi feature đã nối thật: Auth, storage (Cloudinary), documents (Firestore `documents`, `users/{uid}/favorites`, màn đăng/sửa/xoá tài liệu), forum (Firestore `questions`, `answers`, `votes`, màn đặt câu hỏi, sửa/xoá câu hỏi và trả lời của chính mình), chat 1-1 (Firestore `chats`, `chats/{chatId}/messages`, realtime) và ai (Gemini qua Firebase AI Logic, lịch sử lưu Firestore `aiChats`). Cần `app/google-services.json` thật + bật Email/Password + Firestore + Firebase AI Logic + deploy `firestore.rules` + điền `.env` Cloudinary. Hỏi AI tải file từ `fileUrl` của tài liệu, nên cần tài liệu đã đăng thật qua màn đăng tài liệu.
 
 ### Chạy trên máy ảo (emulator Android Studio)
 
@@ -128,7 +128,7 @@ Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`)
 5. Chọn thiết bị ở ô device trong Android Studio → **Run 'app'**, hoặc `./gradlew installDebug`.
 6. Cách không cần cáp: copy `app/build/outputs/apk/debug/app-debug.apk` vào điện thoại và mở để cài (phải bật "Cài ứng dụng không rõ nguồn gốc").
 
-> Lưu ý: app cần mạng để tải ảnh/Cloudinary/Firebase sau này; bản khung hiện tại chạy offline hoàn toàn với dữ liệu fake.
+> Lưu ý: app cần mạng để dùng Cloudinary/Firebase; không còn chế độ chạy offline với dữ liệu mẫu.
 
 ## Cấu trúc thư mục
 
@@ -139,15 +139,15 @@ app/src/main/java/com/example/studyhub/
 ├── navigation/               # Routes, StudyHubNavHost (cổng đăng nhập + bottom bar 5 tab)
 ├── core/
 │   ├── model/                # User, Document, Question, Answer, AiMessage, AiChat, Chat, Message, Subjects
-│   ├── data/                 # AppContainer (DI), SampleData, StorageRepository + Cloudinary/Fake
+│   ├── data/                 # AppContainer (DI), StorageRepository + Cloudinary, FirestoreFlows (helper Firestore)
 │   ├── ui/                   # Theme M3, Loading/Error/Empty, helper tạo ViewModel
 │   └── util/                 # format thời gian
 └── feature/
-    ├── auth/                 # Login/Register/Profile/UserProfile + AuthViewModel + AuthRepository + Fake
-    ├── documents/            # DocumentList/DocumentDetail + DocumentsViewModel + Repo + Fake
-    ├── forum/                # Forum/QuestionDetail + ForumViewModel + Repo + Fake
-    ├── ai/                   # AiChatScreen + AiViewModel + Repo + Fake
-    └── chat/                 # ChatList/ChatScreen + ChatViewModel + Repo + Fake
+    ├── auth/                 # Login/Register/Profile/UserProfile + AuthViewModel + AuthRepository + Firebase impl
+    ├── documents/            # DocumentList/Detail/Upload + DocumentsViewModel + Repo + Firestore impl, PdfFile (PdfRenderer)
+    ├── forum/                # Forum/QuestionDetail/PostQuestion + ForumViewModel + Repo + Firestore impl
+    ├── ai/                   # AiChatScreen + AiViewModel + Repo + Gemini/Firestore impl
+    └── chat/                 # ChatList/ChatScreen + ChatViewModel + Repo + Firestore impl
 ```
 
 Thanh điều hướng: **Diễn đàn · Tài liệu · Hỏi AI · Tin nhắn · Cá nhân**. Chưa đăng nhập chỉ vào được màn Đăng nhập/Đăng ký.

@@ -18,5 +18,9 @@ data class Chat(
         /** Quy ước tạo id hội thoại 1-1, dùng chung cho client và rules. */
         fun idFor(uid1: String, uid2: String): String =
             listOf(uid1, uid2).sorted().joinToString("_")
+
+        /** Ngược của [idFor]: uid của người còn lại trong [chatId] (uid Firebase không chứa "_"). */
+        fun otherMember(chatId: String, myUid: String?): String? =
+            chatId.split("_").firstOrNull { it != myUid }
     }
 }

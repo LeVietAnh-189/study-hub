@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 /**
  * Diễn đàn thật: Firestore `questions/{qid}`, `questions/{qid}/answers/{aid}` và
@@ -120,6 +122,62 @@ class FirestoreForumRepository(
         questions.document(questionId).update("acceptedAnswerId", answerId).await()
     }
 
+    override suspend fun updateQuestion(
+        questionId: String,
+        title: String,
+        body: String,
+        subject: String,
+    ): Result<Unit> = attempt {
+        require(title.isNotBlank()) { "Tiêu đề không được trống" }
+        questions.document(questionId).update(
+            mapOf("title" to title.trim(), "body" to body.trim(), "subject" to subject),
+        ).await()
+    }
+
+    /**
+     * Xoá câu hỏi cùng toàn bộ trả lời và vote con (Firestore không tự xoá subcollection).
+     * Xoá con trước, document câu hỏi sau cùng: rules cần câu hỏi còn tồn tại để xác nhận chủ bài.
+     * Không atomic: nếu lỗi giữa chừng, câu hỏi vẫn còn và gọi lại sẽ xoá nốt phần còn lại.
+     * Chạy trong [NonCancellable] để rời màn hình (ViewModel bị huỷ) không làm xoá dở dang.
+     */
+    override suspend fun deleteQuestion(questionId: String): Result<Unit> = attempt {
+        withContext(NonCancellable) {
+            val questionRef = questions.document(questionId)
+            val authorId = questionRef.get().await().getString("authorId")
+                ?: throw IllegalStateException("Câu hỏi không còn tồn tại")
+            // Kiểm tra trước để người khác không xoá dở dang phần con do chính họ viết rồi mới bị từ chối.
+            check(authorId == requireUser().id) { "Chỉ chủ câu hỏi mới xoá được" }
+
+            val children = ArrayList<DocumentReference>()
+            for (answer in questionRef.collection(COL_ANSWERS).get().await().documents) {
+                answer.reference.collection(COL_VOTES).get().await().documents.mapTo(children) { it.reference }
+                children += answer.reference
+            }
+            questionRef.collection(COL_VOTES).get().await().documents.mapTo(children) { it.reference }
+
+            for (chunk in children.chunked(MAX_BATCH_OPS)) {
+                firestore.runBatch { batch -> chunk.forEach { batch.delete(it) } }.await()
+            }
+            questionRef.delete().await()
+        }
+    }
+
+    override suspend fun updateAnswer(questionId: String, answerId: String, body: String): Result<Unit> = attempt {
+        require(body.isNotBlank()) { "Nội dung không được trống" }
+        questions.document(questionId).collection(COL_ANSWERS).document(answerId)
+            .update("body", body.trim()).await()
+    }
+
+    override suspend fun deleteAnswer(questionId: String, answerId: String): Result<Unit> = attempt {
+        val questionRef = questions.document(questionId)
+        val accepted = questionRef.get().await().getString("acceptedAnswerId")
+        check(accepted != answerId) { "Không xoá được trả lời đang là đáp án đúng" }
+        firestore.runBatch { batch ->
+            batch.delete(questionRef.collection(COL_ANSWERS).document(answerId))
+            batch.update(questionRef, "answerCount", FieldValue.increment(-1))
+        }.await()
+    }
+
     /**
      * Ghi `votes/{uid}` và chỉnh `voteCount` trong một transaction.
      * Vote lại cùng giá trị = bỏ vote; đổi phe thì voteCount đổi 2.
@@ -149,5 +207,7 @@ class FirestoreForumRepository(
         const val COL_QUESTIONS = "questions"
         const val COL_ANSWERS = "answers"
         const val COL_VOTES = "votes"
+        // Rules gọi get() tối đa 1 lần cho mỗi thao tác xoá, và một batch chỉ được tối đa 20 lần truy cập tài liệu.
+        const val MAX_BATCH_OPS = 20
     }
 }

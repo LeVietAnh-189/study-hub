@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.studyhub.core.model.Document
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,9 @@ class DocumentsViewModel(private val documentRepository: DocumentRepository) : V
 
     private val _selectedDocument = MutableStateFlow<Document?>(null)
     val selectedDocument: StateFlow<Document?> = _selectedDocument.asStateFlow()
+
+    private var documentJob: Job? = null
+    private var observedId: String? = null
 
     init {
         viewModelScope.launch {
@@ -64,8 +68,17 @@ class DocumentsViewModel(private val documentRepository: DocumentRepository) : V
 
     fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 
+    /**
+     * Theo dõi realtime tài liệu [id]; phát null nếu tài liệu không tồn tại hoặc bị xoá.
+     * Gọi lại với cùng id (vd sau khi xoay màn hình) thì giữ nguyên luồng đang chạy.
+     */
     fun loadDocument(id: String) {
-        viewModelScope.launch { _selectedDocument.value = documentRepository.getDocument(id) }
+        if (id == observedId) return
+        observedId = id
+        documentJob?.cancel()
+        documentJob = viewModelScope.launch {
+            documentRepository.observeDocument(id).collect { _selectedDocument.value = it }
+        }
     }
 
     /** Sửa tài liệu đang xem; [onSuccess] gọi sau khi lưu xong (để đóng hộp thoại). */
@@ -75,8 +88,8 @@ class DocumentsViewModel(private val documentRepository: DocumentRepository) : V
         _uiState.update { it.copy(isBusy = true) }
         viewModelScope.launch {
             documentRepository.updateDocument(id, title, description, subject)
-                .onSuccess { updated ->
-                    _selectedDocument.value = updated
+                .onSuccess {
+                    // Tài liệu mới tự cập nhật qua observeDocument.
                     _uiState.update { it.copy(isBusy = false) }
                     onSuccess()
                 }

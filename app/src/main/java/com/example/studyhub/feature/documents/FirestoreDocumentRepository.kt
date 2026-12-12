@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 /**
  * Documents thật: Firestore `documents/{docId}` + `users/{uid}/favorites/{documentId}`.
@@ -56,6 +58,17 @@ class FirestoreDocumentRepository(
                     .snapshotFlow(emptySet()) { snapshot -> snapshot.documents.map { it.id }.toSet() }
                 combine(favoriteIds, observeDocuments(null)) { ids, documents ->
                     documents.filter { it.id in ids }
+                }
+            }
+        }
+
+    override fun observeDocument(id: String): Flow<Document?> =
+        currentUid().flatMapLatest { uid ->
+            if (uid == null) {
+                flowOf(null)
+            } else {
+                documentsCollection.document(id).snapshotFlow<Document?>(null) { snapshot ->
+                    snapshot.toObject(Document::class.java)?.copy(id = id)
                 }
             }
         }
@@ -129,11 +142,14 @@ class FirestoreDocumentRepository(
             ?: throw IllegalStateException("Không tìm thấy tài liệu")
     }
 
+    /** Chạy trong [NonCancellable]: listener báo tài liệu mất có thể đưa người dùng rời màn hình (huỷ ViewModel) trước khi dọn yêu thích. */
     override suspend fun deleteDocument(id: String): Result<Unit> = attempt {
-        documentsCollection.document(id).delete().await()
-        // Dọn yêu thích của chính mình; yêu thích của người khác tự biến mất vì danh sách ghép với documents.
-        authRepository.currentUser.value?.id?.let { uid ->
-            firestore.collection(COL_USERS).document(uid).collection(COL_FAVORITES).document(id).delete().await()
+        withContext(NonCancellable) {
+            documentsCollection.document(id).delete().await()
+            // Dọn yêu thích của chính mình; yêu thích của người khác tự biến mất vì danh sách ghép với documents.
+            authRepository.currentUser.value?.id?.let { uid ->
+                firestore.collection(COL_USERS).document(uid).collection(COL_FAVORITES).document(id).delete().await()
+            }
         }
     }
 

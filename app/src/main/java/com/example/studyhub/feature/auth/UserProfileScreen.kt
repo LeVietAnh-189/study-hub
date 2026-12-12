@@ -27,6 +27,7 @@ fun UserProfileScreen(userId: String, onMessageClick: (String) -> Unit) {
     val viewModel: AuthViewModel = studyHubViewModel { AuthViewModel(it.authRepository) }
     LaunchedEffect(userId) { viewModel.loadUser(userId) }
     val user by viewModel.selectedUser.collectAsStateWithLifecycle()
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
 
     val lookupDone by viewModel.userLookupDone.collectAsStateWithLifecycle()
     if (!lookupDone) return LoadingScreen()
@@ -41,11 +42,14 @@ fun UserProfileScreen(userId: String, onMessageClick: (String) -> Unit) {
                 Text(profile.bio, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Button(
-            onClick = { onMessageClick(profile.id) },
-            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-        ) {
-            Text("Nhắn tin")
+        // Không nhắn tin cho chính mình (openChatWith từ chối).
+        if (profile.id != currentUser?.id) {
+            Button(
+                onClick = { onMessageClick(profile.id) },
+                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+            ) {
+                Text("Nhắn tin")
+            }
         }
     }
 }

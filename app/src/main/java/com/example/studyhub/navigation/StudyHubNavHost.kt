@@ -11,9 +11,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,8 +95,10 @@ private fun MainScaffold() {
     val currentRoute = backStackEntry?.destination?.route
     val app = LocalContext.current.applicationContext as StudyHubApp
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (currentRoute in topLevelDestinations.map { it.route }) {
                 NavigationBar {
@@ -169,6 +174,13 @@ private fun MainScaffold() {
                 QuestionDetailScreen(
                     questionId = entry.arguments?.getString("questionId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
+                    onDeleted = {
+                        // Gọi cả khi bấm Xoá lẫn khi câu hỏi biến mất lúc đang xem: chỉ thoát và báo một lần.
+                        if (navController.currentDestination?.route == Routes.QUESTION_DETAIL) {
+                            navController.popBackStack()
+                            scope.launch { snackbarHostState.showSnackbar("Câu hỏi đã bị xoá") }
+                        }
+                    },
                 )
             }
             composable(
@@ -179,7 +191,13 @@ private fun MainScaffold() {
                     documentId = entry.arguments?.getString("documentId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
                     onAskAi = { navController.navigate(Routes.aiDocument(it)) },
-                    onDeleted = { navController.popBackStack() },
+                    onDeleted = {
+                        // Gọi cả khi bấm Xoá lẫn khi tài liệu biến mất lúc đang xem: chỉ thoát và báo một lần.
+                        if (navController.currentDestination?.route == Routes.DOCUMENT_DETAIL) {
+                            navController.popBackStack()
+                            scope.launch { snackbarHostState.showSnackbar("Tài liệu đã bị xoá") }
+                        }
+                    },
                 )
             }
             composable(
@@ -191,9 +209,11 @@ private fun MainScaffold() {
                     onMessageClick = { otherUserId ->
                         // Mở chat 1-1 từ hồ sơ người đăng bài
                         scope.launch {
-                            app.container.chatRepository.openChatWith(otherUserId).onSuccess { chat ->
-                                navController.navigate(Routes.chatDetail(chat.id))
-                            }
+                            app.container.chatRepository.openChatWith(otherUserId)
+                                .onSuccess { chat -> navController.navigate(Routes.chatDetail(chat.id)) }
+                                .onFailure { e ->
+                                    snackbarHostState.showSnackbar(e.message ?: "Không mở được hội thoại")
+                                }
                         }
                     },
                 )

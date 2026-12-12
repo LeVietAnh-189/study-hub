@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.studyhub.StudyHubApp
 import androidx.compose.material3.Button
@@ -68,6 +69,12 @@ fun DocumentDetailScreen(
     LaunchedEffect(documentId) { viewModel.loadDocument(documentId) }
     val document by viewModel.selectedDocument.collectAsStateWithLifecycle()
 
+    // Tài liệu từng hiển thị rồi biến mất = đã bị xoá (có thể do chủ tài liệu): thoát về màn trước.
+    // Chưa từng hiển thị mà null là đang tải, không thoát.
+    var wasLoaded by rememberSaveable(documentId) { mutableStateOf(false) }
+    LaunchedEffect(document) {
+        if (document != null) wasLoaded = true else if (wasLoaded) onDeleted()
+    }
     val doc = document ?: return LoadingScreen()
     val app = LocalContext.current.applicationContext as StudyHubApp
     val currentUser by app.container.authRepository.currentUser.collectAsStateWithLifecycle()

@@ -14,6 +14,9 @@ interface DocumentRepository {
     fun observeDocuments(subject: String?): Flow<List<Document>>
     fun observeFavorites(): Flow<List<Document>>
     suspend fun getDocument(id: String): Document?
+
+    /** Theo dõi realtime một tài liệu; phát null khi tài liệu không tồn tại (kể cả khi bị xoá lúc đang xem). */
+    fun observeDocument(id: String): Flow<Document?>
     suspend fun search(query: String): List<Document>
     suspend fun upload(
         title: String,

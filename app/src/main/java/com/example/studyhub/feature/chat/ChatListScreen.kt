@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.studyhub.core.model.Chat
 import com.example.studyhub.core.ui.EmptyScreen
 import com.example.studyhub.core.ui.LoadingScreen
 import com.example.studyhub.core.ui.studyHubViewModel
@@ -37,13 +38,16 @@ fun ChatListScreen(onChatClick: (String) -> Unit) {
         Text("Tin nhắn", style = MaterialTheme.typography.headlineSmall)
         LazyColumn(modifier = Modifier.padding(top = 8.dp)) {
             items(uiState.chats, key = { it.id }) { chat ->
-                val otherId = chat.members.firstOrNull { it != currentUser?.id } ?: chat.id
+                val otherId = Chat.otherMember(chat.id, currentUser?.id) ?: chat.id
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         .clickable { onChatClick(chat.id) },
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Hội thoại với $otherId", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            uiState.names[otherId] ?: ChatViewModel.FALLBACK_NAME,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         Text(chat.lastMessage, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                         Text(
                             formatDateTime(chat.updatedAt),

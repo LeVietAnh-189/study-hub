@@ -96,6 +96,36 @@ class ForumViewModel(
         }
     }
 
+    fun updateQuestion(questionId: String, title: String, body: String, subject: String, onSuccess: () -> Unit) {
+        runExclusive("Không sửa được câu hỏi", onSuccess) {
+            forumRepository.updateQuestion(questionId, title, body, subject)
+        }
+    }
+
+    fun deleteQuestion(questionId: String, onSuccess: () -> Unit) {
+        runExclusive("Không xoá được câu hỏi", onSuccess) { forumRepository.deleteQuestion(questionId) }
+    }
+
+    fun updateAnswer(questionId: String, answerId: String, body: String, onSuccess: () -> Unit) {
+        runExclusive("Không sửa được trả lời", onSuccess) {
+            forumRepository.updateAnswer(questionId, answerId, body)
+        }
+    }
+
+    fun deleteAnswer(questionId: String, answerId: String, onSuccess: () -> Unit) {
+        runExclusive("Không xoá được trả lời", onSuccess) { forumRepository.deleteAnswer(questionId, answerId) }
+    }
+
+    /** Chạy một thao tác ghi, khoá [ForumUiState.isPosting] trong lúc chạy để không bấm lặp. */
+    private fun runExclusive(failureMessage: String, onSuccess: () -> Unit, action: suspend () -> Result<Unit>) {
+        if (_uiState.value.isPosting) return
+        _uiState.update { it.copy(isPosting = true) }
+        viewModelScope.launch {
+            action().onSuccess { onSuccess() }.reportFailure(failureMessage)
+            _uiState.update { it.copy(isPosting = false) }
+        }
+    }
+
     fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 
     private fun <T> Result<T>.reportFailure(fallback: String): Result<T> =

@@ -24,4 +24,16 @@ interface ForumRepository {
     suspend fun voteAnswer(questionId: String, answerId: String, value: Int): Result<Unit>
 
     suspend fun acceptAnswer(questionId: String, answerId: String): Result<Unit>
+
+    /** Sửa câu hỏi của chính mình (rules chỉ cho chủ bài). */
+    suspend fun updateQuestion(questionId: String, title: String, body: String, subject: String): Result<Unit>
+
+    /** Xoá câu hỏi của chính mình cùng toàn bộ trả lời và vote con (cần rules cho chủ câu hỏi xoá dữ liệu con). */
+    suspend fun deleteQuestion(questionId: String): Result<Unit>
+
+    /** Sửa trả lời của chính mình. */
+    suspend fun updateAnswer(questionId: String, answerId: String, body: String): Result<Unit>
+
+    /** Xoá trả lời của chính mình và giảm answerCount; trả lời đang là đáp án đúng thì không xoá được. */
+    suspend fun deleteAnswer(questionId: String, answerId: String): Result<Unit>
 }
