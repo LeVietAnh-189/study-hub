@@ -14,6 +14,7 @@ object Routes {
 
     // Màn chi tiết
     const val QUESTION_DETAIL = "question/{questionId}"
+    const val FORUM_POST = "forum_post"
     const val DOCUMENT_DETAIL = "document/{documentId}"
     const val DOCUMENT_UPLOAD = "document_upload"
     const val AI_DOCUMENT = "ai/{documentId}"

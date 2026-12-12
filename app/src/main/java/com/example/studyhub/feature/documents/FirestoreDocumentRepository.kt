@@ -1,19 +1,15 @@
 package com.example.studyhub.feature.documents
 
 import android.net.Uri
-import android.util.Log
 import com.example.studyhub.core.data.StorageRepository
+import com.example.studyhub.core.data.attempt
+import com.example.studyhub.core.data.snapshotFlow
 import com.example.studyhub.core.model.Document
 import com.example.studyhub.feature.auth.AuthRepository
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
-import com.google.firebase.firestore.QuerySnapshot
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -43,7 +39,7 @@ class FirestoreDocumentRepository(
             } else {
                 val query: Query =
                     if (subject == null) documentsCollection else documentsCollection.whereEqualTo("subject", subject)
-                query.snapshots(emptyList()) { snapshot ->
+                query.snapshotFlow(emptyList()) { snapshot ->
                     snapshot.documents
                         .mapNotNull { doc -> doc.toObject(Document::class.java)?.copy(id = doc.id) }
                         .sortedByDescending { it.createdAt }
@@ -57,7 +53,7 @@ class FirestoreDocumentRepository(
                 flowOf(emptyList())
             } else {
                 val favoriteIds = firestore.collection(COL_USERS).document(uid).collection(COL_FAVORITES)
-                    .snapshots(emptySet()) { snapshot -> snapshot.documents.map { it.id }.toSet() }
+                    .snapshotFlow(emptySet()) { snapshot -> snapshot.documents.map { it.id }.toSet() }
                 combine(favoriteIds, observeDocuments(null)) { ids, documents ->
                     documents.filter { it.id in ids }
                 }
@@ -141,37 +137,7 @@ class FirestoreDocumentRepository(
         }
     }
 
-    /**
-     * Snapshot listener → Flow. Lỗi (vd thiếu quyền) được log và coi như không có dữ liệu,
-     * để không làm crash coroutine của ViewModel đang collect.
-     */
-    private fun <T> Query.snapshots(onError: T, map: (QuerySnapshot) -> T): Flow<T> =
-        callbackFlow {
-            val registration = addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    close(error)
-                } else if (snapshot != null) {
-                    trySend(map(snapshot))
-                }
-            }
-            awaitClose { registration.remove() }
-        }.catch { e ->
-            Log.w(TAG, "Lỗi đọc Firestore", e)
-            emit(onError)
-        }
-
-    /** runCatching nhưng không nuốt CancellationException. */
-    private inline fun <T> attempt(block: () -> T): Result<T> =
-        try {
-            Result.success(block())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-
     private companion object {
-        const val TAG = "FirestoreDocumentRepo"
         const val COL_DOCUMENTS = "documents"
         const val COL_USERS = "users"
         const val COL_FAVORITES = "favorites"

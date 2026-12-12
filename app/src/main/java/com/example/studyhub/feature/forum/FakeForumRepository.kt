@@ -58,21 +58,24 @@ class FakeForumRepository : ForumRepository {
         return Result.success(answer)
     }
 
-    override suspend fun voteQuestion(questionId: String, value: Int) {
+    override suspend fun voteQuestion(questionId: String, value: Int): Result<Unit> {
         questions.update { list ->
             list.map { if (it.id == questionId) it.copy(voteCount = it.voteCount + value) else it }
         }
+        return Result.success(Unit)
     }
 
-    override suspend fun voteAnswer(questionId: String, answerId: String, value: Int) {
+    override suspend fun voteAnswer(questionId: String, answerId: String, value: Int): Result<Unit> {
         answers.update { list ->
             list.map { if (it.id == answerId) it.copy(voteCount = it.voteCount + value) else it }
         }
+        return Result.success(Unit)
     }
 
-    override suspend fun acceptAnswer(questionId: String, answerId: String) {
+    override suspend fun acceptAnswer(questionId: String, answerId: String): Result<Unit> {
         questions.update { list ->
             list.map { if (it.id == questionId) it.copy(acceptedAnswerId = answerId) else it }
         }
+        return Result.success(Unit)
     }
 }

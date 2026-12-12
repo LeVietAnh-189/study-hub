@@ -38,6 +38,7 @@ import com.example.studyhub.feature.documents.DocumentDetailScreen
 import com.example.studyhub.feature.documents.DocumentListScreen
 import com.example.studyhub.feature.documents.DocumentUploadScreen
 import com.example.studyhub.feature.forum.ForumScreen
+import com.example.studyhub.feature.forum.PostQuestionScreen
 import com.example.studyhub.feature.forum.QuestionDetailScreen
 import kotlinx.coroutines.launch
 
@@ -122,7 +123,20 @@ private fun MainScaffold() {
             modifier = Modifier.padding(innerPadding),
         ) {
             composable(Routes.FORUM) {
-                ForumScreen(onQuestionClick = { navController.navigate(Routes.questionDetail(it)) })
+                ForumScreen(
+                    onQuestionClick = { navController.navigate(Routes.questionDetail(it)) },
+                    onPostClick = { navController.navigate(Routes.FORUM_POST) },
+                )
+            }
+            composable(Routes.FORUM_POST) {
+                PostQuestionScreen(
+                    onPosted = { questionId ->
+                        navController.navigate(Routes.questionDetail(questionId)) {
+                            popUpTo(Routes.FORUM_POST) { inclusive = true }
+                        }
+                    },
+                    onCancel = { navController.popBackStack() },
+                )
             }
             composable(Routes.DOCUMENTS) {
                 DocumentListScreen(

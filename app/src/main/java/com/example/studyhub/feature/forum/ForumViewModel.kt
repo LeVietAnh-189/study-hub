@@ -18,6 +18,10 @@ data class ForumUiState(
     val questions: List<Question> = emptyList(),
     val subject: String? = null,
     val isLoading: Boolean = true,
+    /** Đang gửi câu hỏi/trả lời — khoá nút để không bấm lặp. */
+    val isPosting: Boolean = false,
+    /** Lỗi thao tác (vote, chọn đáp án, đăng bài) — null = không lỗi. */
+    val errorMessage: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,18 +57,47 @@ class ForumViewModel(
         forumRepository.observeAnswers(questionId)
 
     fun voteQuestion(questionId: String, value: Int) {
-        viewModelScope.launch { forumRepository.voteQuestion(questionId, value) }
+        viewModelScope.launch { forumRepository.voteQuestion(questionId, value).reportFailure("Không vote được") }
     }
 
     fun voteAnswer(questionId: String, answerId: String, value: Int) {
-        viewModelScope.launch { forumRepository.voteAnswer(questionId, answerId, value) }
+        viewModelScope.launch {
+            forumRepository.voteAnswer(questionId, answerId, value).reportFailure("Không vote được")
+        }
     }
 
     fun acceptAnswer(questionId: String, answerId: String) {
-        viewModelScope.launch { forumRepository.acceptAnswer(questionId, answerId) }
+        viewModelScope.launch {
+            forumRepository.acceptAnswer(questionId, answerId).reportFailure("Không chọn được đáp án đúng")
+        }
     }
 
-    fun postAnswer(questionId: String, body: String) {
-        viewModelScope.launch { forumRepository.postAnswer(questionId, body) }
+    /** Gửi trả lời; [onSuccess] gọi sau khi gửi xong (để xoá ô nhập). Lỗi thì giữ nguyên nội dung. */
+    fun postAnswer(questionId: String, body: String, onSuccess: () -> Unit) {
+        if (_uiState.value.isPosting) return
+        _uiState.update { it.copy(isPosting = true) }
+        viewModelScope.launch {
+            forumRepository.postAnswer(questionId, body)
+                .onSuccess { onSuccess() }
+                .reportFailure("Không gửi được trả lời")
+            _uiState.update { it.copy(isPosting = false) }
+        }
     }
+
+    /** Đăng câu hỏi mới; [onSuccess] gọi với id câu hỏi vừa tạo. */
+    fun postQuestion(title: String, body: String, subject: String, onSuccess: (String) -> Unit) {
+        if (_uiState.value.isPosting) return
+        _uiState.update { it.copy(isPosting = true) }
+        viewModelScope.launch {
+            forumRepository.postQuestion(title, body, subject)
+                .onSuccess { question -> onSuccess(question.id) }
+                .reportFailure("Không đăng được câu hỏi")
+            _uiState.update { it.copy(isPosting = false) }
+        }
+    }
+
+    fun clearError() = _uiState.update { it.copy(errorMessage = null) }
+
+    private fun <T> Result<T>.reportFailure(fallback: String): Result<T> =
+        onFailure { e -> _uiState.update { it.copy(errorMessage = e.message ?: fallback) } }
 }

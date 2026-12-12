@@ -14,7 +14,7 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.firestore.FirebaseFirestore
 import android.util.Log
 import com.google.firebase.firestore.Query
-import kotlinx.coroutines.CancellationException
+import com.example.studyhub.core.data.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -217,16 +217,6 @@ class FirebaseAiRepository(
 
     private fun requireUid(): String =
         authRepository.currentUser.value?.id ?: throw IllegalStateException("Bạn cần đăng nhập để dùng Hỏi AI")
-
-    /** runCatching nhưng không nuốt CancellationException. */
-    private inline fun <T> attempt(block: () -> T): Result<T> =
-        try {
-            Result.success(block())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
 
     private companion object {
         const val TAG = "FirebaseAiRepository"

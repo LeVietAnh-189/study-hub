@@ -17,9 +17,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,16 +35,25 @@ import com.example.studyhub.core.model.Answer
 import com.example.studyhub.core.ui.LoadingScreen
 import com.example.studyhub.core.ui.studyHubViewModel
 
-/**
- * Khung chi tiết câu hỏi (thành viên 3): trả lời, vote, chọn đáp án đúng.
- * Bản fake cập nhật RAM; impl Firestore thật phải ghi votes/{uid} + voteCount theo rules.
- */
+/** Chi tiết câu hỏi: trả lời, vote, chọn đáp án đúng (chỉ chủ câu hỏi). */
 @Composable
 fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
     val viewModel: ForumViewModel = studyHubViewModel { ForumViewModel(it.forumRepository, it.authRepository) }
-    val question by viewModel.observeQuestion(questionId).collectAsStateWithLifecycle(initialValue = null)
-    val answers by viewModel.observeAnswers(questionId).collectAsStateWithLifecycle(initialValue = emptyList())
+    // Giữ nguyên Flow giữa các lần recompose để không đăng ký lại snapshot listener.
+    val questionFlow = remember(questionId) { viewModel.observeQuestion(questionId) }
+    val answersFlow = remember(questionId) { viewModel.observeAnswers(questionId) }
+    val question by questionFlow.collectAsStateWithLifecycle(initialValue = null)
+    val answers by answersFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
+        }
+    }
 
     val q = question ?: return LoadingScreen()
     var answerText by remember { mutableStateOf("") }
@@ -53,6 +65,7 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
             Text("Người hỏi: ${q.authorName}")
         }
         Text(q.body, style = MaterialTheme.typography.bodyMedium)
+        SnackbarHost(hostState = snackbarHostState)
 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             IconButton(onClick = { viewModel.voteQuestion(q.id, +1) }) {
@@ -85,11 +98,8 @@ fun QuestionDetailScreen(questionId: String, onOpenUser: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = {
-                viewModel.postAnswer(q.id, answerText)
-                answerText = ""
-            },
-            enabled = answerText.isNotBlank(),
+            onClick = { viewModel.postAnswer(q.id, answerText) { answerText = "" } },
+            enabled = answerText.isNotBlank() && !uiState.isPosting,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         ) {
             Text("Gửi trả lời")
