@@ -56,12 +56,13 @@ class FakeDocumentRepository(
         }
     }
 
-    override suspend fun toggleFavorite(documentId: String) {
+    override suspend fun toggleFavorite(documentId: String): Result<Unit> {
         delay(100)
-        val document = getDocument(documentId) ?: return
+        val document = getDocument(documentId) ?: return Result.success(Unit)
         favorites.update { current ->
             if (current.any { it.id == documentId }) current.filterNot { it.id == documentId }
             else current + document
         }
+        return Result.success(Unit)
     }
 }

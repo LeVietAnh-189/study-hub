@@ -53,6 +53,13 @@ fun AiChatScreen() {
         }
     }
 
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.clearError()
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Hỏi AI", style = MaterialTheme.typography.headlineSmall)
         Text("Chọn tài liệu để hỏi:", style = MaterialTheme.typography.bodyMedium)

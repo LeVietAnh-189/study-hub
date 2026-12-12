@@ -15,6 +15,7 @@ object Routes {
     // Màn chi tiết
     const val QUESTION_DETAIL = "question/{questionId}"
     const val DOCUMENT_DETAIL = "document/{documentId}"
+    const val DOCUMENT_UPLOAD = "document_upload"
     const val USER_PROFILE = "user/{userId}"
     const val CHAT_DETAIL = "chat_detail/{chatId}"
 

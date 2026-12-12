@@ -36,6 +36,7 @@ import com.example.studyhub.feature.chat.ChatListScreen
 import com.example.studyhub.feature.chat.ChatScreen
 import com.example.studyhub.feature.documents.DocumentDetailScreen
 import com.example.studyhub.feature.documents.DocumentListScreen
+import com.example.studyhub.feature.documents.DocumentUploadScreen
 import com.example.studyhub.feature.forum.ForumScreen
 import com.example.studyhub.feature.forum.QuestionDetailScreen
 import kotlinx.coroutines.launch
@@ -124,7 +125,16 @@ private fun MainScaffold() {
                 ForumScreen(onQuestionClick = { navController.navigate(Routes.questionDetail(it)) })
             }
             composable(Routes.DOCUMENTS) {
-                DocumentListScreen(onDocumentClick = { navController.navigate(Routes.documentDetail(it)) })
+                DocumentListScreen(
+                    onDocumentClick = { navController.navigate(Routes.documentDetail(it)) },
+                    onUploadClick = { navController.navigate(Routes.DOCUMENT_UPLOAD) },
+                )
+            }
+            composable(Routes.DOCUMENT_UPLOAD) {
+                DocumentUploadScreen(
+                    onUploaded = { navController.popBackStack() },
+                    onCancel = { navController.popBackStack() },
+                )
             }
             composable(Routes.AI) { AiChatScreen() }
             composable(Routes.CHAT) {

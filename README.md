@@ -92,7 +92,7 @@ CLOUDINARY_CLOUD_NAME=<cloud name của bạn>
 CLOUDINARY_UPLOAD_PRESET=<tên preset unsigned>
 ```
 
-Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`), không hardcode trong code. Khi đã điền đủ, đổi `AppContainer.storageRepository` từ `FakeStorageRepository` sang `CloudinaryStorageRepository(context)`.
+Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`), không hardcode trong code. `AppContainer.storageRepository` đã dùng `CloudinaryStorageRepository`; nếu `.env` chưa điền, upload trả lỗi "Chưa cấu hình Cloudinary" (app không crash).
 
 ## Cách chạy
 
@@ -103,7 +103,7 @@ Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`)
 ```
 
 - APK debug: `app/build/outputs/apk/debug/app-debug.apk`.
-- Auth đã nối Firebase thật (cần `app/google-services.json` thật + bật Email/Password + Firestore); documents/forum/ai/chat vẫn dùng repository fake cho tới khi từng thành viên nối impl thật.
+- Auth, storage (Cloudinary), documents (Firestore `documents`, `users/{uid}/favorites`, màn đăng tài liệu) và ai (Gemini qua Firebase AI Logic, lịch sử lưu Firestore `aiChats`) đã nối thật (cần `app/google-services.json` thật + bật Email/Password + Firestore + Firebase AI Logic + deploy `firestore.rules` + điền `.env` Cloudinary); forum/chat vẫn dùng repository fake cho tới khi từng thành viên nối impl thật. Hỏi AI tải file từ `fileUrl` của tài liệu, nên cần tài liệu đã đăng thật qua màn đăng tài liệu.
 
 ### Chạy trên máy ảo (emulator Android Studio)
 

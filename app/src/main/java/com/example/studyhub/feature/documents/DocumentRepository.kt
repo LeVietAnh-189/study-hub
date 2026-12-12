@@ -22,5 +22,5 @@ interface DocumentRepository {
         fileUri: Uri,
         fileType: String,
     ): Result<Document>
-    suspend fun toggleFavorite(documentId: String)
+    suspend fun toggleFavorite(documentId: String): Result<Unit>
 }

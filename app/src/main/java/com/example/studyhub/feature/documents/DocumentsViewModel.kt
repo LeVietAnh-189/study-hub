@@ -17,6 +17,8 @@ data class DocumentsUiState(
     val subject: String? = null,
     val query: String = "",
     val isLoading: Boolean = true,
+    /** Lỗi thao tác (vd lưu yêu thích) — null = không lỗi. */
+    val errorMessage: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,8 +53,14 @@ class DocumentsViewModel(private val documentRepository: DocumentRepository) : V
     fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
 
     fun toggleFavorite(documentId: String) {
-        viewModelScope.launch { documentRepository.toggleFavorite(documentId) }
+        viewModelScope.launch {
+            documentRepository.toggleFavorite(documentId).onFailure { e ->
+                _uiState.update { it.copy(errorMessage = e.message ?: "Không lưu được yêu thích") }
+            }
+        }
     }
+
+    fun clearError() = _uiState.update { it.copy(errorMessage = null) }
 
     fun loadDocument(id: String) {
         viewModelScope.launch { _selectedDocument.value = documentRepository.getDocument(id) }
