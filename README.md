@@ -103,7 +103,7 @@ Giá trị được nạp vào `BuildConfig` lúc build (`app/build.gradle.kts`)
 ```
 
 - APK debug: `app/build/outputs/apk/debug/app-debug.apk`.
-- Auth, storage (Cloudinary), documents (Firestore `documents`, `users/{uid}/favorites`, màn đăng/sửa/xoá tài liệu), forum (Firestore `questions`, `answers`, `votes`, màn đặt câu hỏi) và ai (Gemini qua Firebase AI Logic, lịch sử lưu Firestore `aiChats`) đã nối thật (cần `app/google-services.json` thật + bật Email/Password + Firestore + Firebase AI Logic + deploy `firestore.rules` + điền `.env` Cloudinary); chat vẫn dùng repository fake cho tới khi thành viên chat nối impl thật. Hỏi AI tải file từ `fileUrl` của tài liệu, nên cần tài liệu đã đăng thật qua màn đăng tài liệu.
+- Mọi feature đã nối thật: Auth, storage (Cloudinary), documents (Firestore `documents`, `users/{uid}/favorites`, màn đăng/sửa/xoá tài liệu), forum (Firestore `questions`, `answers`, `votes`, màn đặt câu hỏi), chat 1-1 (Firestore `chats`, `chats/{chatId}/messages`, realtime) và ai (Gemini qua Firebase AI Logic, lịch sử lưu Firestore `aiChats`). Cần `app/google-services.json` thật + bật Email/Password + Firestore + Firebase AI Logic + deploy `firestore.rules` + điền `.env` Cloudinary. Hỏi AI tải file từ `fileUrl` của tài liệu, nên cần tài liệu đã đăng thật qua màn đăng tài liệu. Các bản `Fake*Repository` còn trong code nhưng `AppContainer` không dùng nữa.
 
 ### Chạy trên máy ảo (emulator Android Studio)
 
