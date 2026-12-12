@@ -174,6 +174,7 @@ private fun MainScaffold() {
                 QuestionDetailScreen(
                     questionId = entry.arguments?.getString("questionId").orEmpty(),
                     onOpenUser = { navController.navigate(Routes.userProfile(it)) },
+                    onDeleted = { navController.popBackStack() },
                 )
             }
             composable(
