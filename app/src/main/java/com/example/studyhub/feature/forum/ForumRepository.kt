@@ -28,7 +28,7 @@ interface ForumRepository {
     /** Sửa câu hỏi của chính mình (rules chỉ cho chủ bài). */
     suspend fun updateQuestion(questionId: String, title: String, body: String, subject: String): Result<Unit>
 
-    /** Xoá câu hỏi của chính mình. Các trả lời/vote con không bị xoá nhưng không còn truy cập được qua câu hỏi. */
+    /** Xoá câu hỏi của chính mình cùng toàn bộ trả lời và vote con (cần rules cho chủ câu hỏi xoá dữ liệu con). */
     suspend fun deleteQuestion(questionId: String): Result<Unit>
 
     /** Sửa trả lời của chính mình. */

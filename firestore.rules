@@ -8,6 +8,11 @@ service cloud.firestore {
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
     }
+    // Người dùng hiện tại là tác giả của câu hỏi qid (dùng để dọn dữ liệu con khi xoá câu hỏi).
+    function isQuestionOwner(qid) {
+      return signedIn()
+        && request.auth.uid == get(/databases/$(database)/documents/questions/$(qid)).data.authorId;
+    }
 
     // ===== users/{uid} — hồ sơ người dùng =====
     match /users/{uid} {
@@ -47,14 +52,15 @@ service cloud.firestore {
       match /votes/{uid} {
         allow read: if signedIn();
         allow create, update: if isOwner(uid) && request.resource.data.value in [-1, 1];
-        allow delete: if isOwner(uid);
+        allow delete: if isOwner(uid) || isQuestionOwner(qid);
       }
 
       // ===== answers/{aid} — trả lời =====
       match /answers/{aid} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
-        allow delete: if isOwner(resource.data.authorId);
+        // Chủ câu hỏi cũng xoá được (dọn trả lời khi xoá câu hỏi); câu hỏi phải còn tồn tại lúc đó.
+        allow delete: if isOwner(resource.data.authorId) || isQuestionOwner(qid);
         allow update: if isOwner(resource.data.authorId)
           || (signedIn()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['voteCount'])
@@ -64,7 +70,7 @@ service cloud.firestore {
         match /votes/{uid} {
           allow read: if signedIn();
           allow create, update: if isOwner(uid) && request.resource.data.value in [-1, 1];
-          allow delete: if isOwner(uid);
+          allow delete: if isOwner(uid) || isQuestionOwner(qid);
         }
       }
     }
