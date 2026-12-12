@@ -15,7 +15,6 @@ import com.example.studyhub.feature.forum.ForumRepository
 /**
  * DI thủ công: một container duy nhất trong [com.example.studyhub.StudyHubApp].
  * Mọi feature đã nối thật: Auth, documents, forum, chat (Firestore), storage (Cloudinary), AI (Gemini).
- * Các bản Fake*Repository giữ lại để dựng/chạy thử khi chưa có Firebase.
  */
 class AppContainer(private val context: Context) {
 

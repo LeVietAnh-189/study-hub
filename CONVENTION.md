@@ -20,7 +20,7 @@
   - `XxxScreen` — composable màn hình (vd `ForumScreen`).
   - `XxxViewModel` — ViewModel (vd `AiViewModel`).
   - `XxxRepository` — interface repository (vd `ChatRepository`).
-  - `FakeXxxRepository` — bản fake dữ liệu mẫu; `FirestoreXxxRepository` — bản impl Firestore thật.
+  - `FirestoreXxxRepository` — impl Firestore thật (nguồn khác: `CloudinaryXxx`, `FirebaseXxx`).
   - `XxxUiState` — data class trạng thái UI (vd `DocumentsUiState`).
 - Model dùng chung đặt tên danh từ số ít, không hậu tố: `User`, `Document`, `Question`, `Answer`, `AiMessage`, `AiChat`, `Chat`, `Message`.
 
@@ -29,7 +29,7 @@
 - Composable PascalCase như class: `fun QuestionDetailScreen(...)`.
 - Callback tham số: `onXxxClick`, `onXxxChange`, `onNavigateToXxx` (vd `onQuestionClick: (String) -> Unit`).
 - Handler trong ViewModel: `onEmailChange`, `onSubjectChange`.
-- Biến camelCase; hằng số trong `object`/`companion object` viết UPPER_SNAKE: `CURRENT_USER_ID`, `ROLE_USER`.
+- Biến camelCase; hằng số trong `object`/`companion object` viết UPPER_SNAKE: `ROLE_USER`, `MAX_FILE_BYTES`.
 - Backing field của StateFlow: gạch dưới đầu `_uiState`, bản public `uiState`.
 
 **Resource Android**
@@ -42,7 +42,7 @@
 ```
 feature/<tên>/
 ├── <Tên>Repository.kt        # interface
-├── Fake<Tên>Repository.kt    # fake + dữ liệu mẫu
+├── Firestore<Tên>Repository.kt # impl thật (Firestore/Gemini/…)
 ├── <Tên>ViewModel.kt         # ViewModel + UiState
 └── <Tên>Screen.kt            # các composable màn hình
 ```
@@ -50,7 +50,7 @@ feature/<tên>/
 - **Feature không import Screen/ViewModel của feature khác.** Muốn gọi chéo (vd ai đăng câu hỏi sang forum) thì inject interface Repository của feature kia qua `AppContainer` — như `AiViewModel` nhận `ForumRepository`.
 - Không truyền `NavController` vào feature. Screen nhận lambda điều hướng (`onQuestionClick`); việc navigate thuộc về `navigation/`.
 - `core/model`: chỉ data class thuần Kotlin, không phụ thuộc Android/UI.
-- `core/data`: `AppContainer`, `SampleData`, `StorageRepository` + impl. `core/ui`: theme, composable dùng chung. `core/util`: hàm thuần.
+- `core/data`: `AppContainer`, `StorageRepository` + impl, `FirestoreFlows` (helper dùng chung cho repository Firestore). `core/ui`: theme, composable dùng chung. `core/util`: hàm thuần.
 - `navigation/`: chỉ `Routes.kt` và `StudyHubNavHost.kt`. Route mới của feature nào thì thêm vào `Routes` theo mẫu `question/{questionId}` + hàm builder `questionDetail(id)`.
 - Sửa `core/`, `navigation/`, `gradle/libs.versions.toml`, `firestore.rules` → báo cả nhóm trước khi sửa.
 
@@ -90,13 +90,12 @@ feature/<tên>/
 - Sự kiện một lần (snackbar, điều hướng sau khi lưu): lưu trường thông báo trong UiState + hàm `clearXxx()` sau khi hiển thị (mẫu: `AiUiState.forumPostMessage`).
 - Lỗi từ repo: lấy `result.exceptionOrNull()?.message` đưa vào UiState, Screen hiển thị — không nuốt lỗi, không crash.
 
-## 6. Quy ước Repository, DI & chuyển fake sang impl thật
+## 6. Quy ước Repository & DI
 
 - Interface đặt trong package của feature, là hợp đồng giữa các thành viên: **đổi chữ ký interface phải được cả nhóm đồng ý** (người khác đang code dựa vào nó).
 - Impl thật đặt cùng package, tiền tố theo nguồn dữ liệu: `FirestoreForumRepository`, `CloudinaryStorageRepository`.
-- Đăng ký repository trong `AppContainer` bằng `by lazy`; chuyển fake → thật đúng một dòng, không sửa Screen/ViewModel.
+- Đăng ký repository trong `AppContainer` bằng `by lazy`; Screen/ViewModel chỉ biết interface, không biết impl.
 - Không thêm thư viện DI (Hilt/Koin). Không tạo repository thứ hai cho cùng một nguồn dữ liệu.
-- Fake phải trả dữ liệu mẫu từ `SampleData` và mô phỏng được lỗi (trả `Result.failure`) để Screen xử lý nhánh lỗi ngay từ đầu.
 - File/ảnh: luôn qua `StorageRepository`, không gọi Cloudinary trực tiếp trong feature.
 
 ## 7. Quy ước Firestore (collection, trường, rules)
@@ -122,7 +121,7 @@ feature/<tên>/
 
 - Trước khi mở PR: `./gradlew assembleDebug` phải xanh; tự chạy thử luồng của mình trên emulator/thiết bị API 26+.
 - Unit test (khuyến khích cho logic thật): test ViewModel và Repository impl thật với fake/mock nguồn dữ liệu; đặt trong `app/src/test/java/...` cùng package.
-- Test phải xác định (deterministic), không phụ thuộc mạng/máy chủ thật; dùng fake repository có sẵn.
+- Test phải xác định (deterministic), không phụ thuộc mạng/máy chủ thật; viết fake repository ngay trong thư mục test của mình.
 - Mỗi tính năng khi hoàn thiện phải có checklist nghiệm thu thủ công trong mô tả PR: các nhánh đúng/sai/rỗng/lỗi đã chạy.
 - Không hạ version thư viện hay né lỗi build bằng cách xóa code người khác; gặp lỗi chung báo cả nhóm.
 

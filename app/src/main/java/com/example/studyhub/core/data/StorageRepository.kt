@@ -12,7 +12,6 @@ data class UploadedFile(
 /**
  * Interface bọc storage file PDF/ảnh.
  * Impl thật: [CloudinaryStorageRepository] (unsigned upload).
- * Impl fake: [FakeStorageRepository] — dùng khi chưa cấu hình Cloudinary.
  */
 interface StorageRepository {
     /**
